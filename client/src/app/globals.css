@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0d0d0d; /* Matte Black */
-  --foreground: #fefefe; /* Warm White */
-  --primary: #ff7a00; /* Orange */
-  --accent: #ff4a4a; /* Red/Coral */
-  --card-bg: rgba(30, 30, 30, 0.6); /* Dark Gray Glass */
+  --background: #0d0d0d;
+  /* Matte Black */
+  --foreground: #fefefe;
+  /* Warm White */
+  --primary: #fd4700;
+  /* Orange */
+  --accent: #ff4a4a;
+  /* Red/Coral */
+  --card-bg: rgba(30, 30, 30, 0.6);
+  /* Dark Gray Glass */
   --card-border: rgba(255, 255, 255, 0.1);
 }
 

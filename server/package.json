@@ -1,0 +1,13 @@
+{
+  "name": "shakti-fastfood-server",
+  "version": "1.0.0",
+  "description": "Shakti Fast Food Backend API",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": ["food", "ordering", "restaurant", "api"],
+  "author": "Shakti Fast Food",
+  "license": "MIT"
+}

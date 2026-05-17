@@ -1,0 +1,8 @@
+$brain = "C:\Users\basra\.gemini\antigravity\brain\227f9854-4194-4539-9fae-5f09a8849616"
+$pub = "D:\shakti website\client\public"
+xcopy /Y "$brain\shakti_coffee_1778985021965.png" "$pub\coffee.png*"
+xcopy /Y "$brain\shakti_burger_1778985038818.png" "$pub\burger.png*"
+xcopy /Y "$brain\shakti_maggi_1778985053267.png" "$pub\maggi.png*"
+xcopy /Y "$brain\shakti_patties_1778985073329.png" "$pub\patties.png*"
+xcopy /Y "$brain\shakti_drinks_1778985089425.png" "$pub\drinks.png*"
+xcopy /Y "$brain\shakti_hero_1778984356164.png" "$pub\hero.png*"
