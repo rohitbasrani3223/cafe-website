@@ -9,6 +9,7 @@ const STATUS_COLORS = {
   Received: "status-received",
   Preparing: "status-preparing",
   Ready: "status-ready",
+  "Out for Delivery": "status-ready", // reusing ready color or similar
   Completed: "status-completed",
 };
 
@@ -226,7 +227,15 @@ export default function AdminDashboard() {
                             <p className="font-bold">{order.customerName}</p>
                             <span className={`status-badge ${STATUS_COLORS[order.status] || "status-received"} text-xs`}>{order.status}</span>
                           </div>
-                          <p className="text-sm text-gray-400">📞 {order.phone} · {order.deliveryType === "dine-in" ? "🪑 Dine-in" : "🚶 Pickup"}</p>
+                          <p className="text-sm text-gray-400">
+                            📞 {order.phone} · {order.deliveryType === "dine-in" ? "🪑 Dine-in" : order.deliveryType === "delivery" ? "🛵 Delivery" : "🚶 Pickup"}
+                          </p>
+                          {order.deliveryType === "delivery" && (
+                            <div className="mt-1 bg-white/5 p-2 rounded-lg text-xs text-gray-300">
+                              <p><span className="font-semibold">Address:</span> {order.address}</p>
+                              {order.landmark && <p><span className="font-semibold">Landmark:</span> {order.landmark}</p>}
+                            </div>
+                          )}
                           <p className="text-xs text-gray-500 mt-1 font-mono">{order._id}</p>
                         </div>
                         <div className="text-right">
@@ -246,7 +255,7 @@ export default function AdminDashboard() {
 
                     {/* Status Controls */}
                     <div className="flex flex-col gap-2 min-w-36">
-                      {["Received", "Preparing", "Ready", "Completed"].map((s) => (
+                      {["Received", "Preparing", "Ready", "Out for Delivery", "Completed"].map((s) => (
                         <button
                           key={s}
                           onClick={() => updateOrderStatus(order._id, s)}

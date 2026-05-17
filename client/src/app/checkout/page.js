@@ -1,29 +1,54 @@
 "use client";
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { useCart } from "@/context/CartContext";
 import { useRouter } from "next/navigation";
+import { useCart } from "@/context/CartContext";
+import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 
 export default function CheckoutPage() {
-  const { items, total, clearCart } = useCart();
   const router = useRouter();
-  const [form, setForm] = useState({ name: "", phone: "", deliveryType: "pickup", notes: "", payment: "cash", tableNo: "" });
+  const { items: cart, total: subtotal, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [orderId, setOrderId] = useState("");
 
-  const gst = Math.round(total * 0.05);
-  const grandTotal = total + gst;
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    deliveryType: "delivery", // Default to delivery as requested
+    tableNo: "",
+    address: "",
+    landmark: "",
+    notes: "",
+    payment: "cash",
+  });
 
-  const handleChange = (e) => setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const gst = subtotal * 0.05;
+  const deliveryFee = form.deliveryType === "delivery" ? 30 : 0;
+  const total = subtotal + gst + deliveryFee;
+
+  if (cart.length === 0 && !success) {
+    return (
+      <div className="min-h-screen pt-32 pb-16 px-4 text-center">
+        <h2 className="text-2xl font-bold mb-4">Your cart is empty!</h2>
+        <button onClick={() => router.push("/menu")} className="btn-primary">Go to Menu</button>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (items.length === 0) { toast.error("Your cart is empty!"); return; }
-    if (!form.name || !form.phone) { toast.error("Please fill all required fields!"); return; }
+    if (!form.name || !form.phone) {
+      toast.error("Please fill required fields");
+      return;
+    }
+    if (form.deliveryType === "delivery" && !form.address) {
+      toast.error("Please provide a delivery address");
+      return;
+    }
 
     setLoading(true);
+
     try {
       const res = await fetch("http://localhost:5000/api/orders", {
         method: "POST",
@@ -33,201 +58,188 @@ export default function CheckoutPage() {
           phone: form.phone,
           deliveryType: form.deliveryType,
           tableNo: form.tableNo,
+          address: form.address,
+          landmark: form.landmark,
           notes: form.notes,
           payment: form.payment,
-          items: items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
-          total: grandTotal,
-          status: "Received",
+          items: cart.map(item => ({ name: item.name, price: item.price, qty: item.qty })),
+          total: Math.round(total)
         }),
       });
+
       const data = await res.json();
-      setOrderId(data._id || data.orderId || "ORD-" + Date.now());
-      clearCart();
-      setSubmitted(true);
+      if (res.ok || data._id) {
+        setOrderId(data._id);
+        clearCart();
+        setSuccess(true);
+      } else {
+        toast.error("Something went wrong. Please try again.");
+      }
     } catch (err) {
-      // Offline fallback — simulate order
-      const fakeId = "ORD-" + Math.random().toString(36).substr(2, 6).toUpperCase();
-      setOrderId(fakeId);
+      toast.error("Could not connect to server. Running in offline fallback.");
+      // Fallback
+      setOrderId("ORD-" + Math.random().toString(36).substr(2, 6).toUpperCase());
       clearCart();
-      setSubmitted(true);
+      setSuccess(true);
     }
     setLoading(false);
   };
 
-  if (submitted) {
+  if (success) {
     return (
-      <div className="min-h-screen pt-20 flex items-center justify-center px-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="glass rounded-3xl p-10 text-center max-w-md w-full border border-green-500/20"
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", delay: 0.2 }}
-            className="text-7xl mb-6"
-          >
-            🎉
-          </motion.div>
+      <div className="min-h-screen pt-32 pb-16 px-4 flex items-center justify-center">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="glass rounded-3xl p-8 max-w-md w-full text-center border border-orange-500/20">
+          <div className="w-20 h-20 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center text-4xl mx-auto mb-6">
+            <i className="fa-solid fa-check"></i>
+          </div>
           <h2 className="text-3xl font-black mb-2">Order Placed!</h2>
-          <p className="text-gray-400 mb-4">Your order is being prepared with love 🍜</p>
-          <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4 mb-6">
-            <p className="text-xs text-gray-400 mb-1">Order ID</p>
-            <p className="font-mono font-bold text-orange-400 text-lg">{orderId}</p>
+          <p className="text-gray-400 mb-6">Your order has been sent to the kitchen.</p>
+          
+          <div className="bg-black/50 rounded-xl p-4 mb-8">
+            <p className="text-sm text-gray-500 mb-1">Order ID</p>
+            <p className="text-2xl font-mono font-bold text-orange-400">{orderId}</p>
           </div>
-          <p className="text-sm text-gray-500 mb-8">Keep this ID to track your order status</p>
-          <div className="flex flex-col gap-3">
-            <button onClick={() => router.push(`/track?id=${orderId}`)} className="btn-primary justify-center">
-              📦 Track My Order
-            </button>
-            <button onClick={() => router.push("/menu")} className="btn-secondary justify-center">
-              Order More Food
-            </button>
-          </div>
+
+          <button onClick={() => router.push(`/track?id=${orderId}`)} className="btn-primary w-full justify-center py-4 text-lg">
+            Track Order 📍
+          </button>
         </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen pt-20 pb-16 px-4">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
-          <h1 className="section-title mb-2">Checkout</h1>
-          <p className="text-gray-400">Almost there! Fill in your details to place the order.</p>
+    <div className="min-h-screen pt-24 pb-16 px-4">
+      <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
+        {/* Left: Form */}
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-black mb-2">Checkout</h1>
+            <p className="text-gray-400">Complete your details to place the order.</p>
+          </div>
+
+          <form id="checkout-form" onSubmit={handleSubmit} className="space-y-5">
+            {/* Delivery Type */}
+            <div className="glass-light p-1 rounded-xl flex">
+              {["delivery", "pickup", "dine-in"].map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setForm(p => ({ ...p, deliveryType: type }))}
+                  className={`flex-1 py-2.5 text-sm font-semibold rounded-lg capitalize transition-all ${
+                    form.deliveryType === type ? "bg-orange-500 text-white shadow-md" : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  {type === "delivery" ? "🛵 Delivery" : type === "pickup" ? "🚶 Pickup" : "🪑 Dine-in"}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Full Name *</label>
+                <input required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} className="input-dark" placeholder="Rahul Kumar" />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">Phone Number *</label>
+                <input required value={form.phone} onChange={e => setForm(p => ({...p, phone: e.target.value}))} className="input-dark" placeholder="9876543210" />
+              </div>
+            </div>
+
+            <AnimatePresence mode="popLayout">
+              {form.deliveryType === "dine-in" && (
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+                  <label className="text-xs text-gray-500 mb-1 block">Table Number</label>
+                  <input value={form.tableNo} onChange={e => setForm(p => ({...p, tableNo: e.target.value}))} className="input-dark" placeholder="e.g. 4" />
+                </motion.div>
+              )}
+
+              {form.deliveryType === "delivery" && (
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="space-y-4">
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block">Full Address *</label>
+                    <textarea required rows={2} value={form.address} onChange={e => setForm(p => ({...p, address: e.target.value}))} className="input-dark resize-none" placeholder="House no, Building, Street area..." />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block">Landmark</label>
+                    <input value={form.landmark} onChange={e => setForm(p => ({...p, landmark: e.target.value}))} className="input-dark" placeholder="Near Apollo Hospital" />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Any Special Instructions?</label>
+              <input value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} className="input-dark" placeholder="Make it spicy, extra tissues etc." />
+            </div>
+
+            {/* Payment */}
+            <div>
+              <label className="text-xs text-gray-500 mb-2 block">Payment Method</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => setForm(p => ({...p, payment: "cash"}))} className={`p-4 rounded-xl border flex flex-col items-center gap-2 transition-all ${form.payment === "cash" ? "border-orange-500 bg-orange-500/10 text-orange-400" : "border-white/10 text-gray-400"}`}>
+                  <i className="fa-solid fa-money-bill-wave text-xl"></i>
+                  <span className="text-sm font-semibold">Cash on {form.deliveryType === "delivery" ? "Delivery" : "Pickup"}</span>
+                </button>
+                <button type="button" onClick={() => setForm(p => ({...p, payment: "upi"}))} className={`p-4 rounded-xl border flex flex-col items-center gap-2 transition-all ${form.payment === "upi" ? "border-orange-500 bg-orange-500/10 text-orange-400" : "border-white/10 text-gray-400"}`}>
+                  <i className="fa-solid fa-qrcode text-xl"></i>
+                  <span className="text-sm font-semibold">Pay via UPI</span>
+                </button>
+              </div>
+            </div>
+          </form>
         </motion.div>
 
-        {items.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="text-6xl mb-4">🛒</div>
-            <p className="text-gray-400 text-lg mb-4">Your cart is empty!</p>
-            <button onClick={() => router.push("/menu")} className="btn-primary">Browse Menu</button>
+        {/* Right: Summary */}
+        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+          <div className="glass rounded-2xl p-6 sticky top-24">
+            <h3 className="font-bold text-lg mb-4">Order Summary</h3>
+            
+            <div className="space-y-3 mb-6 max-h-[40vh] overflow-y-auto pr-2">
+              {cart.map((item, i) => (
+                <div key={i} className="flex justify-between text-sm">
+                  <div className="flex gap-2 text-gray-300">
+                    <span className="font-bold text-white">{item.qty}x</span>
+                    <span>{item.name}</span>
+                  </div>
+                  <span className="font-semibold text-white">₹{item.price * item.qty}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 text-sm text-gray-400 border-t border-white/10 pt-4 mb-4">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>₹{subtotal}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>GST (5%)</span>
+                <span>₹{gst.toFixed(2)}</span>
+              </div>
+              {form.deliveryType === "delivery" && (
+                <div className="flex justify-between text-orange-400">
+                  <span>Delivery Fee</span>
+                  <span>₹{deliveryFee}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-between items-center text-xl font-black border-t border-white/10 pt-4 mb-6">
+              <span>Total</span>
+              <span className="text-orange-400">₹{Math.round(total)}</span>
+            </div>
+
+            <button
+              form="checkout-form"
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full justify-center py-4 font-bold text-lg flex items-center gap-2"
+            >
+              {loading ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-lock"></i>}
+              {loading ? "Processing..." : `Place Order • ₹${Math.round(total)}`}
+            </button>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="grid md:grid-cols-2 gap-8">
-            {/* Left: Form */}
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
-              <div className="glass rounded-2xl p-6 space-y-4">
-                <h3 className="font-bold text-lg flex items-center gap-2"><i className="fa-solid fa-user text-orange-400"></i> Your Details</h3>
-                <div>
-                  <label className="text-sm text-gray-400 mb-1 block">Full Name *</label>
-                  <input id="checkout-name" name="name" value={form.name} onChange={handleChange} required placeholder="Enter your name" className="input-dark" />
-                </div>
-                <div>
-                  <label className="text-sm text-gray-400 mb-1 block">Phone Number *</label>
-                  <input id="checkout-phone" name="phone" value={form.phone} onChange={handleChange} required placeholder="+91 XXXXX XXXXX" className="input-dark" />
-                </div>
-              </div>
-
-              <div className="glass rounded-2xl p-6 space-y-4">
-                <h3 className="font-bold text-lg flex items-center gap-2"><i className="fa-solid fa-utensils text-orange-400"></i> Order Type</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  {["pickup", "dine-in"].map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setForm((p) => ({ ...p, deliveryType: type }))}
-                      className={`p-3 rounded-xl border text-sm font-semibold transition-all ${
-                        form.deliveryType === type ? "border-orange-500 bg-orange-500/10 text-orange-400" : "border-white/10 text-gray-400 hover:border-white/20"
-                      }`}
-                    >
-                      {type === "pickup" ? "🚶 Pickup" : "🪑 Dine-in"}
-                    </button>
-                  ))}
-                </div>
-                {form.deliveryType === "dine-in" && (
-                  <div>
-                    <label className="text-sm text-gray-400 mb-1 block">Table Number</label>
-                    <input name="tableNo" value={form.tableNo} onChange={handleChange} placeholder="e.g. Table 3" className="input-dark" />
-                  </div>
-                )}
-                <div>
-                  <label className="text-sm text-gray-400 mb-1 block">Special Notes</label>
-                  <textarea name="notes" value={form.notes} onChange={handleChange} placeholder="Any special requests?" rows={3} className="input-dark resize-none" />
-                </div>
-              </div>
-
-              <div className="glass rounded-2xl p-6 space-y-4">
-                <h3 className="font-bold text-lg flex items-center gap-2"><i className="fa-solid fa-credit-card text-orange-400"></i> Payment</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  {[{ v: "cash", label: "💵 Cash" }, { v: "upi", label: "📱 UPI" }].map((p) => (
-                    <button
-                      key={p.v}
-                      type="button"
-                      onClick={() => setForm((f) => ({ ...f, payment: p.v }))}
-                      className={`p-3 rounded-xl border text-sm font-semibold transition-all ${
-                        form.payment === p.v ? "border-orange-500 bg-orange-500/10 text-orange-400" : "border-white/10 text-gray-400 hover:border-white/20"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                {form.payment === "upi" && (
-                  <div className="text-center p-6 glass-light rounded-xl">
-                    <div className="w-32 h-32 bg-white mx-auto rounded-xl flex items-center justify-center mb-3">
-                      <span className="text-black text-xs font-bold text-center p-2">UPI QR Code<br/>(Coming Soon)</span>
-                    </div>
-                    <p className="text-sm text-gray-400">UPI: shakti@upi</p>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-
-            {/* Right: Order Summary */}
-            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
-              <div className="glass rounded-2xl p-6">
-                <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><i className="fa-solid fa-receipt text-orange-400"></i> Order Summary</h3>
-                <div className="space-y-3 mb-4">
-                  {items.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3">
-                      <img src={item.image} alt={item.name} className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{item.name}</p>
-                        <p className="text-xs text-gray-400">x{item.qty}</p>
-                      </div>
-                      <p className="text-orange-400 font-bold text-sm">₹{item.price * item.qty}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="border-t border-white/08 pt-4 space-y-2">
-                  <div className="flex justify-between text-sm text-gray-400">
-                    <span>Subtotal</span>
-                    <span>₹{total}</span>
-                  </div>
-                  <div className="flex justify-between text-sm text-gray-400">
-                    <span>GST (5%)</span>
-                    <span>₹{gst}</span>
-                  </div>
-                  <div className="flex justify-between font-black text-xl border-t border-white/08 pt-3">
-                    <span>Grand Total</span>
-                    <span className="gradient-text">₹{grandTotal}</span>
-                  </div>
-                </div>
-              </div>
-
-              <motion.button
-                type="submit"
-                disabled={loading}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="btn-primary w-full justify-center py-5 text-lg font-black disabled:opacity-60"
-                style={{ display: "flex" }}
-              >
-                {loading ? (
-                  <span className="flex items-center gap-2">
-                    <i className="fa-solid fa-spinner fa-spin"></i> Placing Order...
-                  </span>
-                ) : (
-                  "🍔 Place Order"
-                )}
-              </motion.button>
-            </motion.div>
-          </form>
-        )}
+        </motion.div>
       </div>
     </div>
   );

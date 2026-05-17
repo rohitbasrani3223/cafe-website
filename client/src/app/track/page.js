@@ -7,7 +7,8 @@ import { Suspense } from "react";
 const STATUSES = [
   { key: "Received", label: "Order Received", icon: "📋", desc: "We've received your order and it's in the queue.", color: "status-received" },
   { key: "Preparing", label: "Preparing", icon: "👨‍🍳", desc: "Our chef is preparing your delicious food.", color: "status-preparing" },
-  { key: "Ready", label: "Ready for Pickup", icon: "✅", desc: "Your order is ready! Come collect it.", color: "status-ready" },
+  { key: "Ready", label: "Ready", icon: "✅", desc: "Your order is ready!", color: "status-ready" },
+  { key: "Out for Delivery", label: "Out for Delivery", icon: "🛵", desc: "Your order is on the way!", color: "status-ready" },
   { key: "Completed", label: "Completed", icon: "🎉", desc: "Enjoy your meal! Thank you for choosing us.", color: "status-completed" },
 ];
 
